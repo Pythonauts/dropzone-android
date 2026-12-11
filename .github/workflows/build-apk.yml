@@ -20,7 +20,13 @@ jobs:
         with:
           gradle-version: '8.5'
       - name: Build debug APK (installable, signed with the debug key)
-        run: gradle assembleDebug --no-daemon
+        # retry: Maven servers sometimes answer "429 Too Many Requests"
+        run: |
+          for i in 1 2 3; do
+            gradle assembleDebug --no-daemon && exit 0
+            echo "Build attempt $i failed, retrying in 45 s"; sleep 45
+          done
+          exit 1
       - name: Rename
         run: cp app/build/outputs/apk/debug/app-debug.apk DropZone.apk
       - uses: actions/upload-artifact@v4
