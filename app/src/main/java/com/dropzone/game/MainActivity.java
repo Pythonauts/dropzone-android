@@ -5,19 +5,46 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
-/** Full-screen landscape WebView that runs the bundled game (assets/index.html) offline. */
+import androidx.annotation.NonNull;
+
+import com.google.android.gms.ads.AdListener;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdSize;
+import com.google.android.gms.ads.AdView;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.interstitial.InterstitialAd;
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+
+/**
+ * Full-screen landscape WebView that runs the bundled game (assets/index.html) offline,
+ * plus AdMob ads: a banner on the lobby / result screens and an interstitial after a match.
+ * The game asks for ads through the JavaScript bridge "AndroidAds".
+ */
 public class MainActivity extends Activity {
-    private WebView web;
+    // Google's official TEST ad unit IDs. Replace with your own AdMob unit IDs before publishing.
+    private static final String BANNER_ID = "ca-app-pub-3940256099942544/6300978111";
+    private static final String INTERSTITIAL_ID = "ca-app-pub-3940256099942544/1033173712";
 
-    @SuppressLint("SetJavaScriptEnabled")
+    private WebView web;
+    private AdView banner;
+    private InterstitialAd interstitial;
+    private boolean adsReady = false;
+    private boolean wantBanner = false;
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -26,6 +53,8 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 28) {
             getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
+
+        FrameLayout root = new FrameLayout(this);
 
         web = new WebView(this);
         web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -40,11 +69,66 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient());
         web.setBackgroundColor(0xFF0B0F14);
-        setContentView(web);
+        web.addJavascriptInterface(new AdsBridge(), "AndroidAds");
+        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        // Banner ad, bottom centre, hidden until the game asks for it
+        banner = new AdView(this);
+        banner.setAdUnitId(BANNER_ID);
+        banner.setAdSize(AdSize.BANNER);
+        banner.setVisibility(View.GONE);
+        banner.setAdListener(new AdListener() {
+            @Override public void onAdLoaded() { banner.setVisibility(wantBanner ? View.VISIBLE : View.GONE); }
+        });
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        root.addView(banner, lp);
+
+        setContentView(root);
         hideSystemBars();
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl("file:///android_asset/index.html");
+
+        // Initialise AdMob off the main thread, then load the ads
+        new Thread(() -> MobileAds.initialize(this, status -> runOnUiThread(() -> {
+            adsReady = true;
+            banner.loadAd(new AdRequest.Builder().build());
+            loadInterstitial();
+        }))).start();
+    }
+
+    private void loadInterstitial() {
+        InterstitialAd.load(this, INTERSTITIAL_ID, new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
+            @Override public void onAdLoaded(@NonNull InterstitialAd ad) {
+                interstitial = ad;
+                ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                    @Override public void onAdDismissedFullScreenContent() { interstitial = null; hideSystemBars(); loadInterstitial(); }
+                    @Override public void onAdFailedToShowFullScreenContent(@NonNull com.google.android.gms.ads.AdError e) { interstitial = null; loadInterstitial(); }
+                });
+            }
+            @Override public void onAdFailedToLoad(@NonNull LoadAdError e) { interstitial = null; }
+        });
+    }
+
+    /** Called from the game's JavaScript. */
+    private class AdsBridge {
+        @JavascriptInterface
+        public void showBanner(boolean show) {
+            runOnUiThread(() -> {
+                wantBanner = show;
+                if (!show) banner.setVisibility(View.GONE);
+                else if (adsReady) { banner.setVisibility(View.VISIBLE); }
+            });
+        }
+
+        @JavascriptInterface
+        public void showInterstitial() {
+            runOnUiThread(() -> {
+                if (interstitial != null) interstitial.show(MainActivity.this);
+                else if (adsReady) loadInterstitial();
+            });
+        }
     }
 
     private void hideSystemBars() {
@@ -69,10 +153,10 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() { super.onPause(); web.onPause(); }
+    protected void onPause() { super.onPause(); web.onPause(); if (banner != null) banner.pause(); }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); hideSystemBars(); }
+    protected void onResume() { super.onResume(); web.onResume(); if (banner != null) banner.resume(); hideSystemBars(); }
 
     @SuppressWarnings("deprecation")
     @Override
@@ -86,6 +170,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (banner != null) banner.destroy();
         if (web != null) web.destroy();
         super.onDestroy();
     }

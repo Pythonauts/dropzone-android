@@ -203,6 +203,7 @@
   body.mobile #endscreen .big { font-size: 34px; letter-spacing: 4px; }
   body.mobile #endscreen .stats { gap: 24px; margin: 16px 0 20px; }
   body.mobile #endscreen .stat .v { font-size: 30px; }
+  body.hasAds #lobby, body.hasAds #endscreen { padding-bottom: 64px; }   /* room for the banner ad in the Android app */
   #fps { position: absolute; bottom: 6px; left: 8px; font-size: 11px; color: #6b7c8d; }
 
   /* ---------- Overlays ---------- */
@@ -4172,6 +4173,17 @@ class HUD {
 // Game — owns everything, runs the loop
 // =====================================================================
 const NOLOCK = location.search.includes('nolock');
+// Ads only exist inside the Android app, which exposes window.AndroidAds. In a browser these do nothing.
+const Ads = {
+  lastInterstitial: -1e9,
+  banner(on) { try { if (window.AndroidAds) window.AndroidAds.showBanner(!!on); } catch (e) { /* ignore */ } },
+  interstitial() {
+    const now = performance.now();
+    if (now - this.lastInterstitial < 180000) return;   // at most one full-screen ad every 3 minutes
+    try { if (window.AndroidAds) { window.AndroidAds.showInterstitial(); this.lastInterstitial = now; } } catch (e) { /* ignore */ }
+  },
+};
+if (window.AndroidAds) document.body.classList.add('hasAds');
 class Game {
   constructor() {
     this.canvas = $('game');
@@ -4233,6 +4245,7 @@ class Game {
     $('loading').classList.add('hidden');
     $('lobby').classList.remove('hidden');
     this.state = 'lobby';
+    Ads.banner(true);
     this.bindUI();
     this.last = performance.now();
     requestAnimationFrame((t) => this.loop(t));
@@ -4268,7 +4281,7 @@ class Game {
       this.startMatch();
     };
     $('againBtn').onclick = () => this.startMatch();
-    $('lobbyBtn').onclick = () => { $('endscreen').classList.add('hidden'); $('lobby').classList.remove('hidden'); this.hud.show(false); this.state = 'lobby'; };
+    $('lobbyBtn').onclick = () => { $('endscreen').classList.add('hidden'); $('lobby').classList.remove('hidden'); this.hud.show(false); this.state = 'lobby'; Ads.banner(true); };
     $('pause').onclick = () => this.input.lock();
     this.canvas.addEventListener('click', () => { if (this.state === 'playing') this.input.lock(); });
   }
@@ -4370,6 +4383,7 @@ class Game {
     this.matchTime = 0; this.endTimer = 0;
     this.state = 'playing';
     $('lobby').classList.add('hidden'); $('endscreen').classList.add('hidden');
+    Ads.banner(false);   // no ads while playing
     this.hud.show(true);
     this.input.lock();
     this.audio.startLoop('plane');
@@ -4422,6 +4436,8 @@ class Game {
   endGame(win) {
     if (this.state !== 'playing') return;
     this.state = 'end';
+    Ads.banner(true);
+    setTimeout(() => { if (this.state === 'end') Ads.interstitial(); }, 1200);
     this.input.unlock();
     this.audio.stopAll();
     const place = win ? 1 : this.aliveCount() + 1;
