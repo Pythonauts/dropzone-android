@@ -203,7 +203,8 @@
   body.mobile #endscreen .big { font-size: 34px; letter-spacing: 4px; }
   body.mobile #endscreen .stats { gap: 24px; margin: 16px 0 20px; }
   body.mobile #endscreen .stat .v { font-size: 30px; }
-  body.hasAds #lobby, body.hasAds #endscreen { padding-bottom: 64px; }   /* room for the banner ad in the Android app */
+  body.hasAds #lobby, body.hasAds #endscreen { padding-bottom: 64px; }
+  #adStatus { margin-top: 10px; font-size: 11px; color: #9fb3c8; text-align: center; max-width: 90vw; }   /* room for the banner ad in the Android app */
   #fps { position: absolute; bottom: 6px; left: 8px; font-size: 11px; color: #6b7c8d; }
 
   /* ---------- Overlays ---------- */
@@ -303,6 +304,7 @@ window.addEventListener("error", function (e) { window.__showError((e.message ||
   </div>
   <button class="btn" id="deployBtn">DEPLOY</button>
   <div id="deviceWarn" class="hidden"></div>
+  <div id="adStatus" class="hidden"></div>
   <div class="controls-box">
     <div><b>WASD</b>Move</div><div><b>Shift</b>Sprint</div><div><b>C</b>Crouch</div><div><b>Space</b>Jump</div>
     <div><b>Mouse</b>Look</div><div><b>LMB</b>Fire</div><div><b>RMB</b>Aim (scroll/Z: zoom 1x–8x)</div><div><b>R</b>Reload</div>
@@ -4184,6 +4186,8 @@ const Ads = {
   },
 };
 if (window.AndroidAds) document.body.classList.add('hasAds');
+// The Android app reports ad loading progress here (shown under the DEPLOY button)
+window.__adStatus = (t) => { const el = document.getElementById('adStatus'); if (el) { el.textContent = t; el.classList.remove('hidden'); } };
 class Game {
   constructor() {
     this.canvas = $('game');

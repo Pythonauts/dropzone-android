@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
@@ -15,6 +17,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+
+import org.json.JSONObject;
 
 import androidx.annotation.NonNull;
 
@@ -43,6 +47,8 @@ public class MainActivity extends Activity {
     private InterstitialAd interstitial;
     private boolean adsReady = false;
     private boolean wantBanner = false;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private String bannerState = "loading", interState = "loading";
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -66,7 +72,9 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setSupportZoom(false);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) { pushStatus(); }
+        });
         web.setWebChromeClient(new WebChromeClient());
         web.setBackgroundColor(0xFF0B0F14);
         web.addJavascriptInterface(new AdsBridge(), "AndroidAds");
@@ -78,7 +86,14 @@ public class MainActivity extends Activity {
         banner.setAdSize(AdSize.BANNER);
         banner.setVisibility(View.GONE);
         banner.setAdListener(new AdListener() {
-            @Override public void onAdLoaded() { banner.setVisibility(wantBanner ? View.VISIBLE : View.GONE); }
+            @Override public void onAdLoaded() {
+                bannerState = "loaded"; pushStatus();
+                banner.setVisibility(wantBanner ? View.VISIBLE : View.GONE);
+            }
+            @Override public void onAdFailedToLoad(@NonNull LoadAdError e) {
+                bannerState = "failed (code " + e.getCode() + ": " + e.getMessage() + ") - retrying"; pushStatus();
+                handler.postDelayed(() -> banner.loadAd(new AdRequest.Builder().build()), 30000);
+            }
         });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
@@ -90,24 +105,37 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl("file:///android_asset/index.html");
 
-        // Initialise AdMob off the main thread, then load the ads
-        new Thread(() -> MobileAds.initialize(this, status -> runOnUiThread(() -> {
-            adsReady = true;
-            banner.loadAd(new AdRequest.Builder().build());
-            loadInterstitial();
-        }))).start();
+        // Initialise AdMob, then load the ads. If the init callback is slow, load anyway after 6 s.
+        MobileAds.initialize(this, status -> startAds());
+        handler.postDelayed(this::startAds, 6000);
+    }
+
+    private void startAds() {
+        if (adsReady) return;
+        adsReady = true;
+        banner.loadAd(new AdRequest.Builder().build());
+        loadInterstitial();
+    }
+
+    // Shows ad progress under the DEPLOY button so problems can be seen on the phone
+    private void pushStatus() {
+        final String msg = "App v" + BuildConfig.VERSION_NAME + " · Banner ad: " + bannerState + " · Full-screen ad: " + interState;
+        runOnUiThread(() -> web.evaluateJavascript("window.__adStatus&&window.__adStatus(" + JSONObject.quote(msg) + ")", null));
     }
 
     private void loadInterstitial() {
         InterstitialAd.load(this, INTERSTITIAL_ID, new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
             @Override public void onAdLoaded(@NonNull InterstitialAd ad) {
-                interstitial = ad;
+                interstitial = ad; interState = "ready"; pushStatus();
                 ad.setFullScreenContentCallback(new FullScreenContentCallback() {
-                    @Override public void onAdDismissedFullScreenContent() { interstitial = null; hideSystemBars(); loadInterstitial(); }
+                    @Override public void onAdDismissedFullScreenContent() { interstitial = null; interState = "loading"; hideSystemBars(); loadInterstitial(); }
                     @Override public void onAdFailedToShowFullScreenContent(@NonNull com.google.android.gms.ads.AdError e) { interstitial = null; loadInterstitial(); }
                 });
             }
-            @Override public void onAdFailedToLoad(@NonNull LoadAdError e) { interstitial = null; }
+            @Override public void onAdFailedToLoad(@NonNull LoadAdError e) {
+                interstitial = null; interState = "failed (code " + e.getCode() + ": " + e.getMessage() + ") - retrying"; pushStatus();
+                handler.postDelayed(MainActivity.this::loadInterstitial, 30000);
+            }
         });
     }
 
@@ -118,7 +146,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 wantBanner = show;
                 if (!show) banner.setVisibility(View.GONE);
-                else if (adsReady) { banner.setVisibility(View.VISIBLE); }
+                else { banner.setVisibility(View.VISIBLE); banner.bringToFront(); }
             });
         }
 
