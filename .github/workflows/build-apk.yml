@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,3 +27,11 @@ jobs:
         with:
           name: DropZone-apk
           path: DropZone.apk
+      # Also publish it as a Release so it can be downloaded straight to the phone
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" DropZone.apk --title "DropZone $TAG" --notes "Install DropZone.apk on your Android phone (allow 'install unknown apps' when asked)." --latest
