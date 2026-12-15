@@ -6,7 +6,7 @@
 <title>DROPZONE — Last One Standing</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0f14; font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #fff; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; background: #0b0f14; font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #fff; user-select: none; }
   canvas#game { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
   .hidden { display: none !important; }
 
@@ -36,8 +36,21 @@
   #endscreen .stat .l { font-size: 12px; letter-spacing: 3px; color: #9fb3c8; }
   #endscreen .btns { display: flex; gap: 18px; }
 
-  #pause { background: rgba(0,0,0,.55); z-index: 55; font-size: 22px; letter-spacing: 4px; cursor: pointer; }
-  #pause small { font-size: 13px; color: #9fb3c8; margin-top: 10px; letter-spacing: 2px; }
+  #pause { background: rgba(4,8,12,.72); z-index: 55; }
+  #pause .ptitle { font-size: 40px; font-weight: 900; letter-spacing: 10px; color: #f2c14e; text-shadow: 0 3px 0 #7a5a12; }
+  #pause .btns { display: flex; gap: 18px; margin: 26px 0 18px; flex-wrap: wrap; justify-content: center; }
+  #pause small { font-size: 12px; color: #9fb3c8; letter-spacing: 2px; text-align: center; max-width: 90vw; }
+  #quitConfirm { font-size: 13px; color: #ffd7d7; letter-spacing: 1px; margin-bottom: 10px; }
+
+  /* ---------- Sandbox / cheats (collapsed, all off by default) ---------- */
+  #sandbox { max-width: 1000px; margin: 0 0 22px; background: rgba(0,0,0,.28); border: 1px solid #23313f; border-radius: 6px; }
+  #sandbox summary { cursor: pointer; list-style: none; padding: 10px 18px; font-size: 12px; letter-spacing: 3px; color: #9fb3c8; text-align: center; }
+  #sandbox summary::-webkit-details-marker { display: none; }
+  #sandbox summary::before { content: '▸ '; color: #f2c14e; }
+  #sandbox[open] summary::before { content: '▾ '; }
+  #sandbox summary b { color: #f2c14e; font-weight: 700; }
+  #sandbox .lobby-row { margin: 4px 18px 16px; }
+  #sandbox .note { font-size: 11px; color: #6f8396; text-align: center; margin: -6px 0 12px; letter-spacing: 1px; }
 
   /* ---------- HUD ---------- */
   #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
@@ -128,7 +141,12 @@
   .espBox.dot::after { content: ''; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #ff4646; box-shadow: 0 0 5px #f00; }
   #redflash { position: absolute; inset: 0; box-shadow: inset 0 0 160px rgba(255,0,0,.0); transition: box-shadow .3s; }
   #zoneTint { position: absolute; inset: 0; background: rgba(60,90,255,.12); }
-  #errbox { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 90vw; background: #3a0d0d; border: 1px solid #e5484d; color: #ffd7d7; padding: 12px 18px; font: 13px/1.4 monospace; z-index: 200; border-radius: 4px; white-space: pre-wrap; }
+  #errbox { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(460px, 92vw); background: #1a1210; border: 1px solid #e5484d; color: #ffe3e3; padding: 14px 18px; font: 14px/1.45 'Segoe UI', Roboto, Arial, sans-serif; z-index: 200; border-radius: 6px; text-align: center; }
+  #errbox b { display: block; font-size: 15px; letter-spacing: 1px; margin-bottom: 4px; color: #ff8f8f; }
+  #errbox .ebtns { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
+  #errbox button { background: #f2c14e; color: #1b1405; border: none; border-radius: 4px; padding: 7px 18px; font-weight: 800; letter-spacing: 2px; cursor: pointer; }
+  #errbox button.sec { background: #2b3a4a; color: #fff; }
+  #errbox .edetail { margin-top: 8px; font: 10px/1.3 monospace; color: #8a7272; word-break: break-word; }
   #deviceWarn { margin-top: 18px; background: rgba(229,72,77,.15); border: 1px solid #e5484d; color: #ffd7d7; padding: 10px 16px; border-radius: 4px; font-size: 14px; max-width: 520px; text-align: center; }
   #vehPanel { position: absolute; left: 22px; bottom: 22px; background: rgba(0,0,0,.5); padding: 10px 16px; border-radius: 4px; min-width: 210px; }
   #vehSpeed { font-size: 46px; font-weight: 800; line-height: 1; }
@@ -152,6 +170,7 @@
   .tbtn.wide { width: 112px; height: 42px; border-radius: 21px; }
   .tbtn.sm { width: 44px; height: 32px; border-radius: 6px; font-size: 10px; }
   .tbtn.pw { width: 48px; height: 34px; border-radius: 6px; font-size: 10px; }
+  .tbtn.pause { left: 8px; top: 6px; width: 40px; height: 32px; border-radius: 6px; font-size: 13px; letter-spacing: 1px; }
   .tbtn.fire { right: 30px; bottom: 70px; background: rgba(190,40,40,.42); }
   .tbtn.fire2 { left: 22px; top: calc(96px + 50px); background: rgba(190,40,40,.38); }
   .tbtn.jump { right: 44px; bottom: 168px; }
@@ -170,7 +189,11 @@
   #rotateMsg div { font-size: 60px; color: #f2c14e; }
   body.mobile #minimap { width: 120px; height: 120px; top: 8px; right: 8px; }
   body.mobile #compass { width: 240px; height: 24px; top: 4px; left: auto; right: 236px; transform: none; }
-  body.mobile #topleft { flex-direction: row; flex-wrap: wrap; max-width: 40vw; top: 6px; left: 8px; gap: 3px; }
+  body.mobile #topleft { flex-direction: row; flex-wrap: wrap; max-width: 40vw; top: 6px; left: 54px; gap: 3px; }
+  body.mobile #pause .ptitle { font-size: 30px; letter-spacing: 7px; }
+  body.mobile #pause .btns { margin: 16px 0 12px; gap: 12px; }
+  body.mobile #sandbox summary { padding: 8px 12px; }
+  body.mobile #sandbox .lobby-row { margin: 2px 8px 10px; }
   body.mobile .pill { font-size: 11px; padding: 3px 7px; }
   body.mobile .pill .k { font-size: 9px; letter-spacing: 1px; }
   body.mobile #killfeed { top: 134px; right: 8px; width: 220px; }
@@ -227,7 +250,15 @@
 <div id="errbox" class="hidden"></div>
 <script>
 // Show any startup error on screen instead of failing silently
-window.__showError = function (msg) { var b = document.getElementById("errbox"); b.textContent = "Game error: " + msg + "\n(Please send a screenshot of this message.)"; b.classList.remove("hidden"); };
+window.__showError = function (msg) {
+  var b = document.getElementById("errbox"); if (!b) return;
+  b.innerHTML = "<b>Oops! Something went wrong.</b>The game hit an unexpected problem. Reloading usually fixes it. If it keeps happening, please update the game to the latest version."
+    + '<div class="ebtns"><button id="errReload">RELOAD</button><button class="sec" id="errClose">CLOSE</button></div><div class="edetail"></div>';
+  b.querySelector(".edetail").textContent = String(msg || "").slice(0, 160);
+  b.querySelector("#errReload").onclick = function () { location.reload(); };
+  b.querySelector("#errClose").onclick = function () { b.classList.add("hidden"); };
+  b.classList.remove("hidden");
+};
 window.addEventListener("error", function (e) { window.__showError((e.message || "unknown") + (e.lineno ? " @ line " + e.lineno : "")); });
 </script>
 
@@ -242,7 +273,7 @@ window.addEventListener("error", function (e) { window.__showError((e.message ||
         <option value="hard">Hard</option>
       </select>
     </label>
-    <label class="opt">MOUSE SENSITIVITY <span id="sensVal" style="color:#fff">1.00×</span>
+    <label class="opt">LOOK SENSITIVITY <span id="sensVal" style="color:#fff">1.00×</span>
       <input type="range" id="optSens" min="0.3" max="2.5" step="0.05" value="1" style="width:170px; margin-top:8px; accent-color:#f2c14e">
     </label>
     <label class="opt">GRAPHICS
@@ -253,55 +284,59 @@ window.addEventListener("error", function (e) { window.__showError((e.message ||
       </select>
     </label>
   </div>
-  <div class="lobby-row">
-    <label class="opt">GOD MODE (UNLIMITED HEALTH)
-      <select id="optGod">
-        <option value="on" selected>On</option>
-        <option value="off">Off</option>
-      </select>
-    </label>
-    <label class="opt">FLYING POWER
-      <select id="optFly">
-        <option value="on" selected>On (press V)</option>
-        <option value="off">Off</option>
-      </select>
-    </label>
-    <label class="opt">INVISIBILITY
-      <select id="optInvis">
-        <option value="on" selected>On (press I)</option>
-        <option value="off">Off</option>
-      </select>
-    </label>
-    <label class="opt">WALL PASS
-      <select id="optNoclip">
-        <option value="on" selected>On (press N)</option>
-        <option value="off">Off</option>
-      </select>
-    </label>
-    <label class="opt">ENEMY RADAR
-      <select id="optRadar">
-        <option value="on" selected>On (press O)</option>
-        <option value="off">Off</option>
-      </select>
-    </label>
-    <label class="opt">UNLIMITED AMMO
-      <select id="optAmmo">
-        <option value="on" selected>On</option>
-        <option value="off">Off</option>
-      </select>
-    </label>
-    <label class="opt">STARTING GUN
-      <select id="optGun">
-        <option value="none">None (loot your own)</option>
-        <option value="pistol">P9 Pistol</option>
-        <option value="smg">Vex-9 SMG</option>
-        <option value="ar" selected>KR-5 Rifle</option>
-        <option value="shotgun">Breacher 12 Shotgun</option>
-        <option value="sniper">Longshot Sniper</option>
-        <option value="all">Rifle + Sniper + Pistol</option>
-      </select>
-    </label>
-  </div>
+  <details id="sandbox">
+    <summary>SANDBOX / CHEATS <span id="cheatCount"></span></summary>
+    <div class="note">Off by default for a fair match · turn on just for fun</div>
+    <div class="lobby-row">
+      <label class="opt">GOD MODE (UNLIMITED HEALTH)
+        <select id="optGod">
+          <option value="on">On</option>
+          <option value="off" selected>Off</option>
+        </select>
+      </label>
+      <label class="opt">FLYING POWER
+        <select id="optFly">
+          <option value="on">On (press V)</option>
+          <option value="off" selected>Off</option>
+        </select>
+      </label>
+      <label class="opt">INVISIBILITY
+        <select id="optInvis">
+          <option value="on">On (press I)</option>
+          <option value="off" selected>Off</option>
+        </select>
+      </label>
+      <label class="opt">WALL PASS
+        <select id="optNoclip">
+          <option value="on">On (press N)</option>
+          <option value="off" selected>Off</option>
+        </select>
+      </label>
+      <label class="opt">ENEMY RADAR
+        <select id="optRadar">
+          <option value="on">On (press O)</option>
+          <option value="off" selected>Off</option>
+        </select>
+      </label>
+      <label class="opt">UNLIMITED AMMO
+        <select id="optAmmo">
+          <option value="on">On</option>
+          <option value="off" selected>Off</option>
+        </select>
+      </label>
+      <label class="opt">STARTING GUN
+        <select id="optGun">
+          <option value="none" selected>None (loot your own)</option>
+          <option value="pistol">P9 Pistol</option>
+          <option value="smg">Vex-9 SMG</option>
+          <option value="ar">KR-5 Rifle</option>
+          <option value="shotgun">Breacher 12 Shotgun</option>
+          <option value="sniper">Longshot Sniper</option>
+          <option value="all">Rifle + Sniper + Pistol</option>
+        </select>
+      </label>
+    </div>
+  </details>
   <button class="btn" id="deployBtn">DEPLOY</button>
   <div id="deviceWarn" class="hidden"></div>
   <div id="adStatus" class="hidden"></div>
@@ -309,7 +344,7 @@ window.addEventListener("error", function (e) { window.__showError((e.message ||
     <div><b>WASD</b>Move</div><div><b>Shift</b>Sprint</div><div><b>C</b>Crouch</div><div><b>Space</b>Jump</div>
     <div><b>Mouse</b>Look</div><div><b>LMB</b>Fire</div><div><b>RMB</b>Aim (scroll/Z: zoom 1x–8x)</div><div><b>R</b>Reload</div>
     <div><b>E</b>Pick up</div><div><b>1 / 2</b>Primaries</div><div><b>3</b>Pistol</div><div><b>H</b>Use medkit</div>
-    <div><b>F</b>Jump / Drive car</div><div><b>V</b>Fly on / off</div><div><b>I</b>Invisible on / off</div><div><b>O</b>Enemy radar on / off</div><div><b>N</b>Wall pass on / off</div><div><b>Tab</b>Inventory</div><div><b>M</b>Map</div><div><b>Esc</b>Pause</div>
+    <div><b>F</b>Jump / Drive car</div><div><b>V</b>Fly on / off</div><div><b>I</b>Invisible on / off</div><div><b>O</b>Enemy radar on / off</div><div><b>N</b>Wall pass on / off</div><div><b>Tab</b>Inventory</div><div><b>M</b>Map</div><div><b>Esc / P</b>Pause</div>
   </div>
 </div>
 
@@ -326,7 +361,15 @@ window.addEventListener("error", function (e) { window.__showError((e.message ||
   </div>
 </div>
 
-<div id="pause" class="screen hidden">CLICK TO RESUME<small>ESC RELEASES THE MOUSE</small></div>
+<div id="pause" class="screen hidden">
+  <div class="ptitle">PAUSED</div>
+  <div class="btns">
+    <button class="btn" id="resumeBtn">RESUME</button>
+    <button class="btn secondary" id="quitBtn">RETURN TO LOBBY</button>
+  </div>
+  <div id="quitConfirm" class="hidden">Leave this match? Your progress in it will be lost. Tap again to confirm.</div>
+  <small id="pauseHint">ESC RELEASES THE MOUSE · PRESS P TO PAUSE</small>
+</div>
 
 <div id="hud" class="hidden">
   <div id="zoneTint" class="hidden"></div>
@@ -3553,6 +3596,7 @@ class TouchControls {
       ['heal', '+', 'KeyH', false, 'heal'], ['zoom', 'ZOOM', 'KeyZ', false, 'zoom'], ['map', 'MAP', 'KeyM', false, 'map sm'], ['bag', 'BAG', 'Tab', false, 'bag sm'],
       ['fly', 'FLY', 'KeyV', false, 'fly pw'], ['invis', 'INVIS', 'KeyI', false, 'invis pw'], ['radar', 'RADAR', 'KeyO', false, 'radar pw'], ['wall', 'WALL', 'KeyN', false, 'wall pw'],
       ['sw', '⇄', 'SWAP', false, 'sw'],
+      ['pause', 'II', 'PAUSE', false, 'pause'],
     ];
     this.btn = {};
     const box = ui.querySelector('#tButtons');
@@ -3584,6 +3628,7 @@ class TouchControls {
       this.game.audio.init();
       if (code === 'FIRE') { inp.fire = true; inp.firePressed = true; }
       else if (code === 'AIM') inp.adsPressed = true;
+      else if (code === 'PAUSE') this.game.pauseGame();
       else if (code === 'SWAP') {
         const p = this.game.player, order = [0, 1, 2].filter((i) => (i === 2 ? p.pistol : p.slots[i]));
         if (order.length > 1) inp.edges.add('Digit' + (order[(order.indexOf(p.active) + 1) % order.length] + 1));
@@ -3653,7 +3698,7 @@ class TouchControls {
 
   // Show only the buttons that make sense right now
   update() {
-    const g = this.game, p = g.player, playing = g.state === 'playing' && p && p.alive;
+    const g = this.game, p = g.player, playing = g.state === 'playing' && p && p.alive && !g.paused;
     this.show(playing);
     this.rot.classList.toggle('hidden', !(playing && innerHeight > innerWidth));
     if (!playing) return;
@@ -4260,6 +4305,13 @@ class Game {
     try { const v = parseFloat(localStorage.getItem('dz_sens')); if (v > 0) sl.value = v; } catch (e) { /* storage unavailable */ }
     const upd = () => { this.sensMult = parseFloat(sl.value); lab.textContent = this.sensMult.toFixed(2) + '×'; try { localStorage.setItem('dz_sens', sl.value); } catch (e) { /* ignore */ } };
     sl.oninput = upd; upd();
+    // Release build: sandbox powers start OFF for everyone. Older versions saved them ON, so reset those once.
+    try {
+      if (localStorage.getItem('dz_cfgv') !== '2') {
+        for (const k of ['dz_god', 'dz_gun', 'dz_fly', 'dz_ammo', 'dz_invis', 'dz_noclip', 'dz_radar']) localStorage.removeItem(k);
+        localStorage.setItem('dz_cfgv', '2');
+      }
+    } catch (e) { /* storage unavailable */ }
     try {
       const gm = localStorage.getItem('dz_god'), gn = localStorage.getItem('dz_gun');
       if (gm) $('optGod').value = gm;
@@ -4276,6 +4328,35 @@ class Game {
       $('optQuality').value = 'low';
     }
     try { const q = localStorage.getItem('dz_quality'); if (q) $('optQuality').value = q; } catch (e) { /* storage unavailable */ }
+    // sandbox summary shows how many powers are switched on
+    const cheatIds = ['optGod', 'optFly', 'optInvis', 'optNoclip', 'optRadar', 'optAmmo'];
+    const cheatCount = () => {
+      const n = cheatIds.filter((id) => $(id).value === 'on').length + ($('optGun').value !== 'none' ? 1 : 0);
+      $('cheatCount').innerHTML = n ? `· <b>${n} ON</b>` : '· all off';
+    };
+    for (const id of [...cheatIds, 'optGun']) $(id).addEventListener('change', cheatCount);
+    cheatCount();
+    // pause menu
+    $('pauseHint').textContent = MOBILE ? 'TAP RESUME TO KEEP PLAYING' : (this.input.free ? 'PRESS ESC OR P TO PAUSE / RESUME' : 'ESC RELEASES THE MOUSE · PRESS P TO PAUSE');
+    $('resumeBtn').onclick = (e) => { e.stopPropagation(); this.resumeGame(); };
+    $('quitBtn').onclick = (e) => {
+      e.stopPropagation();
+      if (!this.quitArmed) { this.quitArmed = true; $('quitConfirm').classList.remove('hidden'); $('quitBtn').textContent = 'YES, LEAVE MATCH'; return; }
+      this.quitToLobby();
+    };
+    document.addEventListener('keydown', (e) => {
+      if (this.state !== 'playing' || e.repeat) return;
+      if (e.code === 'KeyP' || (e.code === 'Escape' && this.input.free)) { if (this.paused) this.resumeGame(); else this.pauseGame(); }
+    });
+    // phone app sent to background / screen off → pause so nobody dies while away
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'playing') this.pauseGame(); });
+    // Android back button (called by the app): pause first, then leave the match, else let the app ask to exit
+    window.__onBack = () => {
+      if ($('errbox') && !$('errbox').classList.contains('hidden')) { $('errbox').classList.add('hidden'); return true; }
+      if (this.state === 'playing') { if (!this.paused) this.pauseGame(); else this.resumeGame(); return true; }
+      if (this.state === 'end') { $('lobbyBtn').click(); return true; }
+      return false;
+    };
     this.input.onFree = () => { if (this.state === 'playing') this.hud.toast('MOUSE LOCK BLOCKED', 'Download the file and open it directly in Chrome for best controls', 5); };
     $('deployBtn').onclick = () => {
       if (MOBILE) {   // go fullscreen and lock to landscape where the browser allows it
@@ -4286,7 +4367,7 @@ class Game {
     };
     $('againBtn').onclick = () => this.startMatch();
     $('lobbyBtn').onclick = () => { $('endscreen').classList.add('hidden'); $('lobby').classList.remove('hidden'); this.hud.show(false); this.state = 'lobby'; Ads.banner(true); };
-    $('pause').onclick = () => this.input.lock();
+    $('pause').onclick = (e) => { if (!MOBILE && e.target === $('pause')) this.resumeGame(); };   // desktop: click outside the buttons resumes
     this.canvas.addEventListener('click', () => { if (this.state === 'playing') this.input.lock(); });
   }
 
@@ -4385,6 +4466,8 @@ class Game {
     this.assignBotDrops();
     this.player.state = 'plane'; this.player.yaw = Math.atan2(-this.planeDir.x, -this.planeDir.z) + Math.PI * 0.5; this.player.pitch = -0.25;
     this.matchTime = 0; this.endTimer = 0;
+    this.userPaused = false; this.resetQuitConfirm();
+    if (this.audio.ctx && this.audio.ctx.state === 'suspended') this.audio.ctx.resume().catch(() => {});
     this.state = 'playing';
     $('lobby').classList.add('hidden'); $('endscreen').classList.add('hidden');
     Ads.banner(false);   // no ads while playing
@@ -4392,6 +4475,42 @@ class Game {
     this.input.lock();
     this.audio.startLoop('plane');
     this.hud.toast('DEPLOYING', 'Press F to jump · WASD steers your descent', 4);
+  }
+
+  // ------------------------------------------------------------ pause menu
+  get paused() { return this.state === 'playing' && (this.userPaused || (!this.input.locked && !this.input.free)); }
+  pauseGame() {
+    if (this.state !== 'playing' || this.userPaused) return;
+    this.userPaused = true;
+    this.input.unlock();
+    const k = this.input.keys; for (const c in k) k[c] = false;
+    this.input.fire = false;
+    if (this.audio.ctx && this.audio.ctx.state === 'running') this.audio.ctx.suspend().catch(() => {});
+    this.resetQuitConfirm();
+  }
+  resumeGame() {
+    if (this.state !== 'playing') return;
+    this.userPaused = false;
+    this.resetQuitConfirm();
+    if (this.audio.ctx && this.audio.ctx.state === 'suspended') this.audio.ctx.resume().catch(() => {});
+    this.input.lock();
+    this.last = performance.now();
+  }
+  resetQuitConfirm() { this.quitArmed = false; $('quitConfirm').classList.add('hidden'); $('quitBtn').textContent = 'RETURN TO LOBBY'; }
+  quitToLobby() {
+    this.state = 'lobby';
+    this.userPaused = false;
+    this.resetQuitConfirm();
+    this.input.unlock();
+    this.audio.stopAll();
+    if (this.audio.ctx && this.audio.ctx.state === 'suspended') this.audio.ctx.resume().catch(() => {});
+    if (this.plane) this.plane.visible = false;
+    if (this.viewmodel) this.viewmodel.visible = false;
+    this.hud.el.inventory.classList.add('hidden'); this.hud.el.mapOverlay.classList.add('hidden');
+    this.hud.show(false);
+    $('pause').classList.add('hidden'); $('endscreen').classList.add('hidden');
+    $('lobby').classList.remove('hidden');
+    Ads.banner(true);   // lobby only — never during a match
   }
 
   assignBotDrops() {
@@ -4705,7 +4824,7 @@ class Game {
   update(dt) {
     const inp = this.input.consume();
     const p = this.player;
-    const paused = this.state === 'playing' && !this.input.locked && !this.input.free;
+    const paused = this.paused;
     $('pause').classList.toggle('hidden', !paused);
     if (this.state === 'playing' && !paused) {
       // look

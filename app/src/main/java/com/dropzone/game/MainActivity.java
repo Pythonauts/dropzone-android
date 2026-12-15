@@ -189,6 +189,17 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
+        // Let the game handle Back first: pause during a match, leave the results screen, close error boxes.
+        if (web != null) {
+            web.evaluateJavascript("(window.__onBack && window.__onBack()) ? 'yes' : 'no'", res -> {
+                if (res == null || !res.contains("yes")) askExit();
+            });
+            return;
+        }
+        askExit();
+    }
+
+    private void askExit() {
         new AlertDialog.Builder(this)
                 .setMessage("Exit DropZone?")
                 .setPositiveButton("Exit", (d, w) -> finish())
